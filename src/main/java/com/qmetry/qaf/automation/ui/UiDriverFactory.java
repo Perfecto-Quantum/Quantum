@@ -3,6 +3,7 @@ package com.qmetry.qaf.automation.ui;
 import static com.qmetry.qaf.automation.core.ConfigurationManager.getBundle;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.StringReader;
@@ -44,11 +45,15 @@ import org.openqa.selenium.Capabilities;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeDriverService;
 import org.openqa.selenium.chrome.ChromeOptions;
 import org.openqa.selenium.edge.EdgeDriver;
+import org.openqa.selenium.edge.EdgeDriverService;
 import org.openqa.selenium.edge.EdgeOptions;
 import org.openqa.selenium.firefox.FirefoxDriver;
+import org.openqa.selenium.firefox.FirefoxDriverService;
 import org.openqa.selenium.firefox.FirefoxOptions;
+import org.openqa.selenium.firefox.GeckoDriverService;
 import org.openqa.selenium.remote.AbstractDriverOptions;
 import org.openqa.selenium.remote.CommandInfo;
 import org.openqa.selenium.remote.DesiredCapabilities;
@@ -56,7 +61,9 @@ import org.openqa.selenium.remote.HttpCommandExecutor;
 import org.openqa.selenium.remote.RemoteWebDriver;
 import org.openqa.selenium.remote.http.ClientConfig;
 import org.openqa.selenium.remote.http.HttpClient;
+import org.openqa.selenium.remote.service.DriverService;
 import org.openqa.selenium.safari.SafariDriver;
+import org.openqa.selenium.safari.SafariDriverService;
 import org.openqa.selenium.safari.SafariOptions;
 import org.openqa.selenium.support.ui.FluentWait;
 import org.openqa.selenium.support.ui.Wait;
@@ -264,7 +271,7 @@ public class UiDriverFactory implements DriverFactory<UiDriver> {
 		loadDriverResouces(browser);
 
 		DesiredCapabilities desiredCapabilities = browser.getDesiredCapabilities();
-		
+
 		if(desiredCapabilities.is("perfecto:useVirtualDevice")) {
 			((DesiredCapabilities) desiredCapabilities).setCapability("perfecto:scriptName",
 					getBundle().getString("current.testcase.name", "Virtual Device Test"));
@@ -342,32 +349,46 @@ public class UiDriverFactory implements DriverFactory<UiDriver> {
 					.getDeclaredConstructor().newInstance();
 
 			AbstractDriverOptions<?> driverOptions = null;
+			DriverService driverService = null;
+			String chromiumPath = initClass.getChromiumPath();
+			String driverExecPath = initClass.getDriverExecutablePath(of);
 
 			if (className.contains("CHROMEDRIVER")) {
 				of = (Class<? extends WebDriver>) Class.forName("" + ChromeDriver.class.getName());
-				constructor = of.getConstructor(ChromeOptions.class);
+				constructor = of.getConstructor(ChromeDriverService.class, ChromeOptions.class);
+				if (chromiumPath.isBlank()) {
+					driverService = new ChromeDriverService.Builder()
+							.usingDriverExecutable(new File(driverExecPath))
+							.build();
+				} else {
+					driverService = ChromeDriverService.createDefaultService();
+				}
 			}
 
 			if (className.contains("FIREFOXDRIVER")) {
 				of = (Class<? extends WebDriver>) Class.forName("" + FirefoxDriver.class.getName());
-				constructor = of.getConstructor(FirefoxOptions.class);
+				constructor = of.getConstructor(FirefoxDriverService.class, FirefoxOptions.class);
+				driverService = new GeckoDriverService.Builder().usingDriverExecutable(new File(driverExecPath)).build();
 			}
 
 			if (className.contains("EDGEDRIVER")) {
 				of = (Class<? extends WebDriver>) Class.forName("" + EdgeDriver.class.getName());
-				constructor = of.getConstructor(EdgeOptions.class);
+				constructor = of.getConstructor(EdgeDriverService.class, EdgeOptions.class);
+				driverService = new EdgeDriverService.Builder().usingDriverExecutable(new File(driverExecPath)).build();
 			}
 
 			if(className.contains("SAFARIDRIVER")) {
 				of = (Class<? extends WebDriver>) Class.forName("" + SafariDriver.class.getName());
-				constructor = of.getConstructor(SafariOptions.class);
+				constructor = of.getConstructor(SafariDriverService.class, SafariOptions.class);
+				driverService = SafariDriverService.createDefaultService();
 			}
 
-			initClass.setUpBrowserExec(of);
+			//initClass.setUpBrowserExec(of);
+
 
 			driverOptions = initClass.getDriverOptions(of, capabilities);
 
-			return constructor.newInstance(driverOptions);
+			return constructor.newInstance(driverService, driverOptions);
 		} catch (Exception e) {
 			throw (WebDriverException) e.getCause();
 		}
@@ -413,24 +434,26 @@ public class UiDriverFactory implements DriverFactory<UiDriver> {
 		other(new DesiredCapabilities());
 
 		private DesiredCapabilities desiredCapabilities;
+		private Class<? extends WebDriver> driverCls = null;
 
 		// Replaced with getDriverCls and getDriverCls method call to fix Parallel
 		// execution issues.
 		//		private Class<? extends WebDriver> driverCls = null;
 
-		@SuppressWarnings("unchecked")
-		private Class<? extends WebDriver> getDriverCls() {
-			return (Class<? extends WebDriver>) ConfigurationManager.getBundle().getProperty("DriverCLS");
-		}
-
-		private void setDriverCls(Class<? extends WebDriver> driverCls) {
-			ConfigurationManager.getBundle().setProperty("DriverCLS", driverCls);
-		}
+//		@SuppressWarnings("unchecked")
+//		private Class<? extends WebDriver> getDriverCls() {
+//			return (Class<? extends WebDriver>) ConfigurationManager.getBundle().getProperty("DriverCLS");
+//		}
+//
+//		private void setDriverCls(Class<? extends WebDriver> driverCls) {
+//			ConfigurationManager.getBundle().setProperty("DriverCLS", driverCls);
+//		}
 
 		private String browserName = name();
 
 		private Browsers(Capabilities desiredCapabilities) {
 			this.desiredCapabilities = new DesiredCapabilities(desiredCapabilities.asMap());
+			
 			//			this.desiredCapabilities.setCapability(CapabilityType.SUPPORTS_JAVASCRIPT, true);
 			//			this.desiredCapabilities.setCapability(CapabilityType.TAKES_SCREENSHOT, true);
 			// this.desiredCapabilities.setCapability(CapabilityType.SUPPORTS_FINDING_BY_CSS,
@@ -442,10 +465,18 @@ public class UiDriverFactory implements DriverFactory<UiDriver> {
 		private Browsers(Capabilities desiredCapabilities, String drivercls) {
 			this(desiredCapabilities);
 
-			if (null == getDriverCls()) {
+//			if (null == getDriverCls()) {
+//				// not overridden by extra capability
+//				try {
+//					setDriverCls((Class<? extends WebDriver>) Class.forName(drivercls));
+//				} catch (Exception e) {
+//					// throw new AutomationError(e);
+//				}
+//			}
+			if (null == driverCls) {
 				// not overridden by extra capability
 				try {
-					setDriverCls((Class<? extends WebDriver>) Class.forName(drivercls));
+					driverCls = (Class<? extends WebDriver>) Class.forName(drivercls);
 				} catch (Exception e) {
 					// throw new AutomationError(e);
 				}
@@ -455,10 +486,15 @@ public class UiDriverFactory implements DriverFactory<UiDriver> {
 
 		private Browsers(Capabilities desiredCapabilities, Class<? extends WebDriver> driver) {
 			this(desiredCapabilities);
-			if (null == getDriverCls()) {
+//			if (null == getDriverCls()) {
+//				// not overridden by extra capability
+//				setDriverCls(driver);
+//			}
+			if (null == driverCls) {
 				// not overridden by extra capability
-				setDriverCls(driver);
+				driverCls = driver;
 			}
+			System.out.println(driver+">>>>>>>>>>>>>>>>>>>>>>>>>>>"+driverCls);
 		}
 
 		private String getPlatformName(Map<String, Object> capabilities, Configuration config) {
@@ -590,7 +626,7 @@ public class UiDriverFactory implements DriverFactory<UiDriver> {
 			}
 			if (null != driverclass) {
 				try {
-					setDriverCls((Class<? extends WebDriver>) Class.forName(String.valueOf(driverclass)));
+					//setDriverCls((Class<? extends WebDriver>) Class.forName(String.valueOf(driverclass)));
 				} catch (Exception e) {
 					logger.error("Error while setting Driver class : " + e.getMessage());
 					// throw new AutomationError(e);
@@ -702,7 +738,7 @@ public class UiDriverFactory implements DriverFactory<UiDriver> {
 
 				WebDriver webDriverObject = null;
 
-				Class<? extends WebDriver> driverClass = getDriverCls();
+				Class<? extends WebDriver> driverClass = this.driverCls;
 
 				if (null != driverClass) {
 
@@ -778,7 +814,7 @@ public class UiDriverFactory implements DriverFactory<UiDriver> {
 
 			WebDriver webDriverObject = null;
 
-			Class<? extends WebDriver> driverClass = this.getDriverCls();
+			Class<? extends WebDriver> driverClass = this.driverCls;
 
 			URL seleniumGridUrl = this.getSeleniumGridURL();
 
@@ -830,14 +866,14 @@ public class UiDriverFactory implements DriverFactory<UiDriver> {
 			Collection<QAFWebDriverCommandListener> listners = UiDriverFactory.getDriverListeners();
 
 			UiDriverFactory.beforeInitialize(desiredCapabilities, listners);
-			
+
 			//Stop previous execution to avoid failures.
 			boolean releaseDevice = "1".equals(ConfigurationManager.getBundle().getString("release.device.before.run", "0"))								? true
 					: false;
 			if (releaseDevice) {
 				checkAndReleaseDevice(desiredCapabilities.asMap());
 			}
-			
+
 			try {
 				if (StringUtil.isNotBlank(ApplicationProperties.WEBDRIVER_REMOTE_SESSION.getStringVal())
 						|| desiredCapabilities.asMap()
