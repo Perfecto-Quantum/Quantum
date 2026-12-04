@@ -264,7 +264,7 @@ public class UiDriverFactory implements DriverFactory<UiDriver> {
 		loadDriverResouces(browser);
 
 		DesiredCapabilities desiredCapabilities = browser.getDesiredCapabilities();
-		
+
 		if(desiredCapabilities.is("perfecto:useVirtualDevice")) {
 			((DesiredCapabilities) desiredCapabilities).setCapability("perfecto:scriptName",
 					getBundle().getString("current.testcase.name", "Virtual Device Test"));
@@ -314,15 +314,11 @@ public class UiDriverFactory implements DriverFactory<UiDriver> {
 
 		try {
 
-			// Remote instance of Browser Execution
-			ClientConfig config = ClientConfig.defaultConfig().connectionTimeout(connTimeOutInMSecs)
-					.readTimeout(readTimeOutInMSecs);
-
-			return RemoteWebDriver.builder().config(config).addAlternative(capabilities).address(seleniumGridUrl)
-					.build();
+			ClientConfig config = ClientConfig.defaultConfig().baseUrl(new URL(seleniumGridUrl)).connectionTimeout(connTimeOutInMSecs).readTimeout(readTimeOutInMSecs);
+			return new RemoteWebDriver(new HttpCommandExecutor(config), capabilities);
 
 		} catch (Exception e) {
-			throw e;
+			throw new WebDriverException(e);
 		}
 	}
 
@@ -830,14 +826,14 @@ public class UiDriverFactory implements DriverFactory<UiDriver> {
 			Collection<QAFWebDriverCommandListener> listners = UiDriverFactory.getDriverListeners();
 
 			UiDriverFactory.beforeInitialize(desiredCapabilities, listners);
-			
+
 			//Stop previous execution to avoid failures.
 			boolean releaseDevice = "1".equals(ConfigurationManager.getBundle().getString("release.device.before.run", "0"))								? true
 					: false;
 			if (releaseDevice) {
 				checkAndReleaseDevice(desiredCapabilities.asMap());
 			}
-			
+
 			try {
 				if (StringUtil.isNotBlank(ApplicationProperties.WEBDRIVER_REMOTE_SESSION.getStringVal())
 						|| desiredCapabilities.asMap()
