@@ -56,7 +56,7 @@
 		<apache.http.client5.version>5.4.1</apache.http.client5.version>
 		<cukes.version>7.11.1</cukes.version>
 		<hamcrest.version>2.2</hamcrest.version>
-		<org.json.version>20240303</org.json.version>
+		<org.json.version>20260814</org.json.version>
 		<qaf.version>3.2.0</qaf.version>
 		<poi.version>5.4.1</poi.version>
 		<appium.client.version>10.1.1</appium.client.version>
@@ -212,6 +212,18 @@
 	            <groupId>com.fasterxml.jackson</groupId>
 	            <artifactId>jackson-bom</artifactId>
 	            <version>${jackson.version}</version>
+	            <type>pom</type>
+	            <scope>import</scope>
+        	</dependency>
+        	<dependency>
+	            <groupId>commons-codec</groupId>
+	            <artifactId>commons-codec</artifactId>
+	            <version>1.23.0</version>
+        	</dependency>
+        	<dependency>
+            <groupId>io.opentelemetry</groupId>
+	            <artifactId>opentelemetry-bom</artifactId>
+	            <version>1.68.0</version>
 	            <type>pom</type>
 	            <scope>import</scope>
         	</dependency>
