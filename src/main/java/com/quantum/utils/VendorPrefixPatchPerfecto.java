@@ -71,17 +71,6 @@ public class VendorPrefixPatchPerfecto implements VendorPrefixPatch {
 			String securityToken = ConfigurationUtils.getSecurityToken();
 			perfectoCaps.addProperty("perfecto:securityToken", securityToken);
 		}
-		
-		// By default Appium Version is set to latest version if explicitly not mentioned
-		if(capabilities.containsKey("perfecto:useVirtualDevice")) {
-			if(!perfectoCaps.containsKey("perfecto:appiumVersion")) {
-				perfectoCaps.addProperty("perfecto:appiumVersion", "3.6.0");
-			}
-		}else {
-			if(!perfectoCaps.containsKey("perfecto:appiumVersion")) {
-				perfectoCaps.addProperty("perfecto:appiumVersion", "latest");
-			}
-		}
 
 		return new ConfigurationMap(perfectoCaps);
 	}
