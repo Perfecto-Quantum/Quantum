@@ -43,11 +43,30 @@ public class ConsoleUtils {
 	}
 	
 	public static String getDeviceName(Capabilities caps) {
-		return caps.getCapability("appium:deviceName") == null ? 
-					(caps.getCapability("appium:deviceDbName") == null ?
-							(caps.getCapability("appium:description") == null ? "" : caps.getCapability("appium:description") + "")
-							: caps.getCapability("appium:deviceDbName") + "")
-					: caps.getCapability("appium:deviceName") + "";
+	    if (caps == null) {
+	        return "";
+	    }
+
+	    String[] keys = {
+	        "appium:deviceName",
+	        "deviceName",
+	        "appium:deviceDbName",
+	        "deviceDbName",
+	        "appium:description",
+	        "description"
+	    };
+
+	    for (String key : keys) {
+	        Object val = caps.getCapability(key);
+	        if (val != null) {
+	            String str = val.toString().trim();
+	            if (!str.isEmpty()) {
+	                return str;
+	            }
+	        }
+	    }
+
+	    return "";
 	}
 	
 	public static String getPlatformName(Capabilities caps) {
