@@ -34,6 +34,7 @@ import com.quantum.axe.AxeHelper;
 
 import io.appium.java_client.AppiumDriver;
 import io.appium.java_client.MobileCommand;
+import io.appium.java_client.remote.SupportsContextSwitching;
 
 /**
  * DeviceUtils class contains set of utility methods, which help in interacting with 
@@ -389,10 +390,16 @@ public class DeviceUtils {
 	 */
 
 	public static void switchToContext(String context) {
-		RemoteExecuteMethod executeMethod = new RemoteExecuteMethod(getQAFDriver());
-		Map<String, String> params = new HashMap<String, String>();
-		params.put("name", context);
-		executeMethod.execute(MobileCommand.SWITCH_TO_CONTEXT, params);
+		getContextDriver().context(context);
+	}
+
+	private static SupportsContextSwitching getContextDriver() {
+		Object driver = DriverUtils.getDriver().getUnderLayingDriver();
+		if (driver instanceof SupportsContextSwitching) {
+			return (SupportsContextSwitching) driver;
+		}
+		throw new IllegalStateException("Appium context switching requires a mobile driver; found "
+				+ (driver == null ? "no underlying driver" : driver.getClass().getName()));
 	}
 
 	/**
@@ -527,29 +534,22 @@ public class DeviceUtils {
 	 * @return the current context - "NATIVE_APP", "WEBVIEW", "VISUAL"
 	 */
 	public static String getCurrentContext() {
-		RemoteExecuteMethod executeMethod = new RemoteExecuteMethod(getQAFDriver());
-		Object context = executeMethod.execute(MobileCommand.GET_CURRENT_CONTEXT_HANDLE);
-		return String.valueOf(context);
+		return getContextDriver().getContext();
 	}
 
 	/**
 	 * @return Get all Available Context Handles - "NATIVE_APP", "WEBVIEW", "VISUAL"
 	 */
 	public static String getCurrentContextHandles() {
-		RemoteExecuteMethod executeMethod = new RemoteExecuteMethod(getQAFDriver());
-		@SuppressWarnings("unchecked")
-		ArrayList<String> al = (ArrayList<String>) executeMethod.execute(MobileCommand.GET_CONTEXT_HANDLES, Map.of());
-		return String.join(",", al);
+		Set<String> contexts = getContextHandles();
+		return String.join(",", contexts);
 	}
 
 	/**
 	 * @return Set of all Available Context Handles - "NATIVE_APP", "WEBVIEW", "VISUAL"
 	 */
 	public static Set<String> getContextHandles() {
-		RemoteExecuteMethod executeMethod = new RemoteExecuteMethod(getQAFDriver());
-		@SuppressWarnings("unchecked")
-		ArrayList<String> al = (ArrayList<String>) executeMethod.execute(MobileCommand.GET_CONTEXT_HANDLES, Map.of());
-		return new LinkedHashSet<>(al);
+		return getContextDriver().getContextHandles();
 	}
 
 	// device utils
